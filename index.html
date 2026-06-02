@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Shotlin Health</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 500px;
+            margin: 50px auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+        .tab {
+            display: inline-block;
+            width: 50%;
+            text-align: center;
+            padding: 10px;
+            cursor: pointer;
+            background: #f0f0f0;
+            border: none;
+            font-size: 16px;
+        }
+        .tab.active {
+            background: #667eea;
+            color: white;
+        }
+        .tab:first-child {
+            border-radius: 10px 0 0 10px;
+        }
+        .tab:last-child {
+            border-radius: 0 10px 10px 0;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #333;
+            font-weight: bold;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover {
+            opacity: 0.9;
+        }
+        .message {
+            padding: 10px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .error {
+            background: #fee;
+            color: #c00;
+            border: 1px solid #fcc;
+        }
+        .success {
+            background: #efe;
+            color: #0a0;
+            border: 1px solid #cfc;
+        }
+        .dashboard {
+            display: none;
+        }
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .logout-btn {
+            background: #dc2626;
+            margin-top: 0;
+            width: auto;
+            padding: 8px 20px;
+            display: inline-block;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eee;
+        }
+        .stat-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .stat-number {
+            font-size: 36px;
+            font-weight: bold;
+        }
+        .upload-btn {
+            background: #10b981;
+            margin-bottom: 20px;
+        }
+        .report-item {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        .report-item:last-child {
+            border-bottom: none;
+        }
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .status-pending { background: #fef3c7; color: #d97706; }
+        .status-assigned { background: #d1fae5; color: #059669; }
+        .hide { display: none; }
+    </style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+    // Simple storage
+    let users = JSON.parse(localStorage.getItem('users') || '[]');
+    let reports = JSON.parse(localStorage.getItem('reports') || '[]');
+    let currentUser = JSON.parse(localStorage.getItem('currentUser') || 'null');
+
+    function saveData() {
+        localStorage.setItem('users', JSON.stringify(users));
+        localStorage.setItem('reports', JSON.stringify(reports));
+        localStorage.setItem('currentUser', JSON.stringify(currentUser));
+    }
+
+    function hashPassword(pwd) {
+        let hash = 0;
+        for (let i = 0; i < pwd.length; i++) {
+            hash = ((hash << 5) - hash) + pwd.charCodeAt(i);
+            hash |= 0;
+        }
+        return hash.toString();
+    }
+
+    // Show Login/Register Page
+    function showAuth() {
+        document.getElementById('app').innerHTML = `
+            <div class="container">
+                <h1>🏥 Shotlin Health</h1>
+                <div class="subtitle">AI-Powered Doctor Assignment</div>
+                
+                <div style="display: flex; margin-bottom: 20px;">
+                    <button class="tab active" id="loginTab">Login</button>
+                    <button class="tab" id="registerTab">Register</button>
+                </div>
+                
+                <div id="loginForm">
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="loginEmail" placeholder="Enter your email">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="loginPassword" placeholder="Enter your password">
+                    </div>
+                    <div id="loginMessage"></div>
+                    <button onclick="handleLogin()">Login</button>
+                </div>
+                
+                <div id="registerForm" style="display:none;">
+                    <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" id="regName" placeholder="Enter your name">
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="regEmail" placeholder="Enter your email">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="regPassword" placeholder="Min 6 characters">
+                    </div>
+                    <div class="form-group">
+                        <label>Confirm Password</label>
+                        <input type="password" id="regConfirm" placeholder="Confirm password">
+                    </div>
+                    <div id="registerMessage"></div>
+                    <button onclick="handleRegister()">Register</button>
+                </div>
+            </div>
+        `;
+        
+        document.getElementById('loginTab').onclick = () => {
+            document.getElementById('loginForm').style.display = 'block';
+            document.getElementById('registerForm').style.display = 'none';
+            document.getElementById('loginTab').classList.add('active');
+            document.getElementById('registerTab').classList.remove('active');
+        };
+        
+        document.getElementById('registerTab').onclick = () => {
+            document.getElementById('loginForm').style.display = 'none';
+            document.getElementById('registerForm').style.display = 'block';
+            document.getElementById('registerTab').classList.add('active');
+            document.getElementById('loginTab').classList.remove('active');
+        };
+    }
+
+    // Handle Login
+    window.handleLogin = function() {
+        const email = document.getElementById('loginEmail').value;
+        const password = document.getElementById('loginPassword').value;
+        const msgDiv = document.getElementById('loginMessage');
+        
+        if (!email || !password) {
+            msgDiv.innerHTML = '<div class="message error">Please enter email and password</div>';
+            return;
+        }
+        
+        const user = users.find(u => u.email === email && u.password === hashPassword(password));
+        
+        if (user) {
+            currentUser = user;
+            saveData();
+            showDashboard();
+        } else {
+            msgDiv.innerHTML = '<div class="message error">Invalid email or password. Please register first.</div>';
+        }
+    };
+    
+    // Handle Register
+    window.handleRegister = function() {
+        const name = document.getElementById('regName').value;
+        const email = document.getElementById('regEmail').value;
+        const password = document.getElementById('regPassword').value;
+        const confirm = document.getElementById('regConfirm').value;
+        const msgDiv = document.getElementById('registerMessage');
+        
+        if (!name || !email || !password) {
+            msgDiv.innerHTML = '<div class="message error">All fields are required</div>';
+            return;
+        }
+        
+        if (password !== confirm) {
+            msgDiv.innerHTML = '<div class="message error">Passwords do not match</div>';
+            return;
+        }
+        
+        if (password.length < 6) {
+            msgDiv.innerHTML = '<div class="message error">Password must be at least 6 characters</div>';
+            return;
+        }
+        
+        if (users.find(u => u.email === email)) {
+            msgDiv.innerHTML = '<div class="message error">Email already registered. Please login.</div>';
+            return;
+        }
+        
+        const newUser = {
+            id: Date.now(),
+            name: name,
+            email: email,
+            password: hashPassword(password),
+            role: 'PATIENT'
+        };
+        
+        users.push(newUser);
+        saveData();
+        
+        msgDiv.innerHTML = '<div class="message success">Registration successful! Please login.</div>';
+        
+        // Clear form
+        document.getElementById('regName').value = '';
+        document.getElementById('regEmail').value = '';
+        document.getElementById('regPassword').value = '';
+        document.getElementById('regConfirm').value = '';
+        
+        // Switch to login after 1.5 seconds
+        setTimeout(() => {
+            document.getElementById('loginTab').click();
+        }, 1500);
+    };
+    
+    // Show Dashboard based on role
+    function showDashboard() {
+        if (currentUser.role === 'PATIENT') {
+            showPatientDashboard();
+        } else if (currentUser.role === 'ADMIN') {
+            showAdminDashboard();
+        } else {
+            showDoctorDashboard();
+        }
+    }
+    
+    // Patient Dashboard
+    function showPatientDashboard() {
+        const userReports = reports.filter(r => r.patientId === currentUser.id);
+        
+        document.getElementById('app').innerHTML = `
+            <div class="container">
+                <div class="header">
+                    <h2>🏥 Shotlin Health</h2>
+                    <div>
+                        <span>Welcome, ${currentUser.name}</span>
+                        <button class="logout-btn" onclick="handleLogout()">Logout</button>
+                    </div>
+                </div>
+                
+                <div class="stat-box">
+                    <div class="stat-number">${userReports.length}</div>
+                    <div>Total Reports</div>
+                </div>
+                
+                <button class="upload-btn" onclick="showUploadForm()">+ Upload New Report</button>
+                
+                <div class="card">
+                    <h3>My Reports</h3>
+                    <div id="reportsList"></div>
+                </div>
+            </div>
+        `;
+        
+        const reportsDiv = document.getElementById('reportsList');
+        if (userReports.length === 0) {
+            reportsDiv.innerHTML = '<p style="text-align:center; color:#666; padding:20px;">No reports yet. Upload your first report!</p>';
+        } else {
+            reportsDiv.innerHTML = userReports.map(r => `
+                <div class="report-item">
+                    <div><strong>${r.patientName}</strong></div>
+                    <div style="font-size:12px; color:#666;">${new Date(r.createdAt).toLocaleDateString()}</div>
+                    <div style="font-size:12px;">Assigned: ${r.category}</div>
+                    <span class="status status-${r.status === 'ASSIGNED' ? 'assigned' : 'pending'}">${r.status}</span>
+                </div>
+            `).join('');
+        }
+    }
+    
+    // Show upload form
+    window.showUploadForm = function() {
+        document.getElementById('app').innerHTML += `
+            <div style="position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; z-index:1000;">
+                <div class="container" style="margin:0; width:90%; max-width:500px;">
+                    <h3>Upload Medical Report</h3>
+                    <div class="form-group">
+                        <label>Patient Name</label>
+                        <input type="text" id="uploadName" placeholder="Patient name">
+                    </div>
+                    <div class="form-group">
+                        <label>Age</label>
+                        <input type="number" id="uploadAge" placeholder="Age">
+                    </div>
+                    <div class="form-group">
+                        <label>Symptoms</label>
+                        <textarea id="uploadSymptoms" rows="3" placeholder="Describe symptoms..." style="width:100%; padding:10px; border-radius:10px; border:1px solid #ddd;"></textarea>
+                    </div>
+                    <button onclick="submitReport()">Submit & Analyze</button>
+                    <button onclick="closeModal()" style="background:#ccc; margin-top:10px;">Cancel</button>
+                </div>
+            </div>
+        `;
+    };
+    
+    window.closeModal = function() {
+        const modal = document.querySelector('[style*="position:fixed"]');
+        if (modal) modal.remove();
+        showPatientDashboard();
+    };
+    
+    window.submitReport = function() {
+        const name = document.getElementById('uploadName').value;
+        const age = document.getElementById('uploadAge').value;
+        const symptoms = document.getElementById('uploadSymptoms').value;
+        
+        if (!name) {
+            alert('Please enter patient name');
+            return;
+        }
+        
+        // Simple AI analysis
+        let category = 'General Physician';
+        const text = symptoms.toLowerCase();
+        if (text.includes('chest') || text.includes('heart')) category = 'Cardiologist';
+        else if (text.includes('skin') || text.includes('rash')) category = 'Dermatologist';
+        else if (text.includes('bone') || text.includes('joint')) category = 'Orthopedic';
+        
+        const newReport = {
+            id: Date.now(),
+            patientId: currentUser.id,
+            patientName: name,
+            patientAge: age,
+            symptoms: symptoms,
+            category: category,
+            status: 'ASSIGNED',
+            createdAt: new Date().toISOString()
+        };
+        
+        reports.push(newReport);
+        saveData();
+        
+        alert(`Report analyzed!\nAssigned to: ${category}`);
+        closeModal();
+        showPatientDashboard();
+    };
+    
+    // Admin Dashboard
+    function showAdminDashboard() {
+        const patients = users.filter(u => u.role === 'PATIENT');
+        const doctors = users.filter(u => u.role === 'DOCTOR');
+        
+        document.getElementById('app').innerHTML = `
+            <div class="container">
+                <div class="header">
+                    <h2>🏥 Admin Dashboard</h2>
+                    <div>
+                        <span>Admin: ${currentUser.name}</span>
+                        <button class="logout-btn" onclick="handleLogout()">Logout</button>
+                    </div>
+                </div>
+                
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-bottom:20px;">
+                    <div class="stat-box" style="background:#f093fb;">
+                        <div class="stat-number">${patients.length}</div>
+                        <div>Patients</div>
+                    </div>
+                    <div class="stat-box" style="background:#4facfe;">
+                        <div class="stat-number">${doctors.length}</div>
+                        <div>Doctors</div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <h3>All Reports (${reports.length})</h3>
+                    <div id="reportsList"></div>
+                </div>
+            </div>
+        `;
+        
+        const reportsDiv = document.getElementById('reportsList');
+        if (reports.length === 0) {
+            reportsDiv.innerHTML = '<p style="text-align:center; padding:20px;">No reports</p>';
+        } else {
+            reportsDiv.innerHTML = reports.map(r => `
+                <div class="report-item">
+                    <div><strong>${r.patientName}</strong> - ${r.category}</div>
+                    <div style="font-size:12px;">Status: ${r.status}</div>
+                </div>
+            `).join('');
+        }
+    }
+    
+    // Doctor Dashboard
+    function showDoctorDashboard() {
+        const assigned = reports.filter(r => r.status === 'ASSIGNED');
+        
+        document.getElementById('app').innerHTML = `
+            <div class="container">
+                <div class="header">
+                    <h2>🏥 Doctor Dashboard</h2>
+                    <div>
+                        <span>Dr. ${currentUser.name}</span>
+                        <button class="logout-btn" onclick="handleLogout()">Logout</button>
+                    </div>
+                </div>
+                
+                <div class="stat-box">
+                    <div class="stat-number">${assigned.length}</div>
+                    <div>Pending Review</div>
+                </div>
+                
+                <div class="card">
+                    <h3>Assigned Reports</h3>
+                    <div id="reportsList"></div>
+                </div>
+            </div>
+        `;
+        
+        const reportsDiv = document.getElementById('reportsList');
+        if (assigned.length === 0) {
+            reportsDiv.innerHTML = '<p style="text-align:center; padding:20px;">No assigned reports</p>';
+        } else {
+            reportsDiv.innerHTML = assigned.map(r => `
+                <div class="report-item">
+                    <div><strong>${r.patientName}</strong></div>
+                    <div style="font-size:12px;">${r.symptoms?.substring(0, 100)}</div>
+                    <button onclick="markReviewed(${r.id})" style="margin-top:10px; width:auto; padding:5px 15px;">Mark Reviewed</button>
+                </div>
+            `).join('');
+        }
+    }
+    
+    window.markReviewed = function(reportId) {
+        const report = reports.find(r => r.id === reportId);
+        if (report) {
+            report.status = 'REVIEWED';
+            saveData();
+            alert('Report marked as reviewed');
+            showDoctorDashboard();
+        }
+    };
+    
+    window.handleLogout = function() {
+        currentUser = null;
+        saveData();
+        showAuth();
+    };
+    
+    // Initialize
+    if (currentUser) {
+        showDashboard();
+    } else {
+        showAuth();
+    }
+</script>
+
+</body>
+</html>
